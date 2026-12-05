@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud Shield – check a suspicious message before you act</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#12263A;--paper:#F3F6F9;--card:#fff;--line:#C9D3DD;--red:#B3261E;--redbg:#FDECEA;--amb:#8A4B00;--ambbg:#FFF1D6;--grn:#1E6B3A;--grnbg:#E3F4E8;--btn:#0B5CAD}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:20px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+.sos{background:var(--ink);color:#fff;padding:12px 16px;font-size:18px}
+.sos a{color:#FFC857;font-weight:700}
+main{max-width:640px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:34px;line-height:1.15;margin:8px 0}
+.lead{margin:0 0 20px;color:#35506B}
+label{display:block;font-weight:700;margin:16px 0 6px}
+textarea{width:100%;min-height:150px;font:inherit;padding:12px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input[type=file]{font:inherit;max-width:100%}
+textarea:focus,button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #FFC857;outline-offset:2px}
+button{font:inherit;cursor:pointer}
+.go{width:100%;margin-top:20px;padding:16px;border:0;border-radius:10px;background:var(--btn);color:#fff;font-weight:700;font-size:22px}
+.go[disabled]{opacity:.6}
+.samples{margin-top:18px;font-size:16px}
+.samples button{margin:4px 6px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:16px}
+#out{margin-top:28px}
+.res{background:var(--card);border-radius:12px;border-left:12px solid var(--c);padding:20px}
+.res.SCAM{--c:var(--red)}.res.SUSPICIOUS{--c:#E08A00}.res.LIKELY_SAFE{--c:var(--grn)}
+.badge{display:inline-block;padding:4px 12px;border-radius:6px;font-weight:700;font-size:22px}
+.SCAM .badge{background:var(--redbg);color:var(--red)}.SUSPICIOUS .badge{background:var(--ambbg);color:var(--amb)}.LIKELY_SAFE .badge{background:var(--grnbg);color:var(--grn)}
+.res h2{margin:12px 0 4px;font-size:24px}.res h3{margin:20px 0 6px;font-size:20px}
+.res ul,.res ol{margin:0;padding-left:24px}.res li{margin:6px 0}
+.src{margin-top:16px;font-size:15px;color:#4A6178}
+.share{margin-top:16px;display:inline-block;padding:12px 18px;border-radius:10px;background:#1E6B3A;color:#fff;font-weight:700;text-decoration:none;font-size:18px}
+.err{color:var(--red);font-weight:700}
+@media (prefers-reduced-motion:no-preference){.res{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div class="sos">Already sent money or shared an OTP? <a href="tel:1930">Call 1930 now</a>. Speed matters.</div>
+<main>
+  <h1>Got a message or call that feels wrong?</h1>
+  <p class="lead">Paste it here or add a screenshot. We tell you if it is a scam and what to do next, before you reply or pay.</p>
+
+  <label for="t">Paste the message, or describe what the caller said</label>
+  <textarea id="t" placeholder="Example: Your KYC will expire today. Click the link to update."></textarea>
+
+  <label for="f">Or add a screenshot</label>
+  <input id="f" type="file" accept="image/*">
+
+  <button class="go" id="go">Check now</button>
+
+  <div class="samples">Try an example:
+    <button data-s="This is CBI. A parcel in your name has drugs. You are under digital arrest. Stay on this video call, do not tell anyone, and transfer Rs 80,000 to the RBI safe account for verification.">Digital arrest</button>
+    <button data-s="Dear customer, your bank KYC expires today and your account will be blocked. Update now: bit.ly/kyc-upd8">KYC</button>
+    <button data-s="Your FedEx parcel is held at customs. Pay Rs 1,450 clearance fee within 2 hours to release it.">Courier</button>
+    <button data-s="Work from home! Earn Rs 5,000 daily by liking videos. Pay Rs 999 registration fee and join our Telegram task group.">Job offer</button>
+    <button data-s="Rs 1,200 debited from your account XX1234 on 05-Dec via UPI to Swiggy. If this was not you, call the number printed on your bank card.">Genuine alert</button>
+  </div>
+  <div id="out" aria-live="polite"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), out=$("out"), go=$("go");
+const LABEL={SCAM:"Scam. Do not respond.",SUSPICIOUS:"Be careful. This looks suspicious.",LIKELY_SAFE:"No scam signs found"};
+document.querySelectorAll(".samples button").forEach(b=>b.onclick=()=>{$("t").value=b.dataset.s;$("t").focus()});
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+go.onclick=async()=>{
+  const fd=new FormData(); fd.append("text",$("t").value);
+  if($("f").files[0]) fd.append("image",$("f").files[0]);
+  go.disabled=true; go.textContent="Checking…"; out.replaceChildren();
+  try{
+    const r=await fetch("/analyze",{method:"POST",body:fd}); const d=await r.json();
+    if(d.error){out.append(el("p","err",d.error));return}
+    const box=el("div","res "+d.verdict);
+    box.append(el("span","badge",LABEL[d.verdict]), el("h2","",d.title), el("p","",d.summary));
+    if(d.flags.length){box.append(el("h3","","Why we think so")); const u=el("ul"); d.flags.forEach(f=>u.append(el("li","",f))); box.append(u)}
+    box.append(el("h3","",d.verdict==="LIKELY_SAFE"?"Stay safe":"What to do now"));
+    const o=el("ol"); d.actions.forEach(a=>o.append(el("li","",a))); box.append(o);
+    if(d.verdict!=="LIKELY_SAFE"){
+      const msg="Scam alert from Fraud Shield: "+d.title+". "+d.summary+" If you get this, do not reply or pay. Call 1930.";
+      const a=el("a","share","Warn my family on WhatsApp"); a.href="https://wa.me/?text="+encodeURIComponent(msg); a.target="_blank"; a.rel="noopener"; box.append(a);
+    }
+    box.append(el("p","src","Checked by: "+d.source+". This is guidance, not a legal or bank decision."));
+    out.append(box); box.scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){out.append(el("p","err","Could not check right now. Please try again."))}
+  finally{go.disabled=false; go.textContent="Check now"}
+};
+</script>
+</body>
+</html>
